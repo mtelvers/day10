@@ -12,8 +12,13 @@ let build ~(config : Config.t) ~(dist : Dist.t) ~temp_dir ~depexts _opam_reposit
   let tag = Printf.sprintf "day10-%s:%s" config.os_distribution config.os_version in
   (* --pull because the default is to prefer whatever the builder has already
      cached for the tag, so a base image can otherwise be rebuilt from a
-     resolution made months ago. *)
-  let build_result = Os.exec ~stdout:build_log ~stderr:build_log ~tee:config.log [ "docker"; "build"; "--pull"; "-t"; tag; temp_dir ] in
+     resolution made months ago.  --no-cache because --pull refreshes only the
+     FROM image: while its digest and the depexts are unchanged, the apt
+     update layer is a cache hit and the rebuilt base keeps an index from
+     whenever that layer was first built, which 404s once the mirror moves on. *)
+  let build_result =
+    Os.exec ~stdout:build_log ~stderr:build_log ~tee:config.log [ "docker"; "build"; "--pull"; "--no-cache"; "-t"; tag; temp_dir ]
+  in
   match build_result with
   | 0 ->
       let rootfs = Path.(temp_dir / "fs") in
