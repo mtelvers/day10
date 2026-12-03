@@ -1,6 +1,7 @@
 A project's pin-depends are resolved by day10: each pinned source is fetched,
 its opam file read, and the package put in the repository the solver and the
-build use, pinned to the commit the pin-depends named.
+build use, pinned to the commit the pin-depends named, or to the archive it
+named and that archive's checksum.
 
   $ export HOME=$PWD
   $ export GIT_AUTHOR_NAME=day10 GIT_AUTHOR_EMAIL=day10@invalid GIT_COMMITTER_NAME=day10 GIT_COMMITTER_EMAIL=day10@invalid
@@ -28,8 +29,9 @@ opam file is k.opam at the top, as dune writes it.
 
   $ ci() {
   >   day10 build --dry-run --log --cache-dir cache --opam-repository repo \
-  >     --os linux --os-distribution debian --os-version 13 --arch x86_64 --ocaml-version ocaml.5.4.1 project 2>&1 \
-  >     | sed -e "s|$PWD|\$PWD|g" -e "s|$K|\$K|g" -e "s|${M:-none}|\$M|g" -e "s|${M2:-none}|\$M2|g"
+  >     --os linux --os-distribution debian --os-version 13 --arch x86_64 --ocaml-version ocaml.5.4.1 "$@" project 2>&1 \
+  >     | sed -e "s|$PWD|\$PWD|g" -e "s|$K|\$K|g" -e "s|${M:-none}|\$M|g" -e "s|${M2:-none}|\$M2|g" \
+  >           -e 's|sha256=[0-9a-f]\{64\}|sha256=$SHA|g'
   > }
 
 Pinned to a commit.
@@ -126,10 +128,57 @@ k.opam, which is not n's.
 
   $ printf 'opam-version: "2.0"\ndepends: [ "n" ]\npin-depends: [ [ "n.dev" "git+file://%s/k#%s" ] ]\n' "$PWD" "$K" > project/real.opam
   $ ci
-  [ERROR] pin-depends: cannot resolve n.dev from git+file://$PWD/k#$K, asked for by real.opam: no opam file at $K (looked for n.opam, opam, opam/n.opam, opam/opam)
+  [ERROR] pin-depends: cannot resolve n.dev from git+file://$PWD/k#$K, asked for by real.opam: no opam file in $K (looked for n.opam, opam, opam/n.opam, opam/opam)
 
-Only git is resolved.
+Pinned to an archive, as GitHub serves one of a commit: a single top-level
+directory, which is taken as the root, with the opam file in it.  The package
+is given the archive's checksum.
+
+  $ mkdir -p t-src/t-1 && printf 'opam-version: "2.0"\ndepends: [ "c" ]\n' > t-src/t-1/t.opam
+  $ tar -czf t.tar.gz -C t-src t-1
+  $ printf 'opam-version: "2.0"\ndepends: [ "t" ]\npin-depends: [ [ "t.dev" "file://%s/t.tar.gz" ] ]\n' "$PWD" > project/real.opam
+  $ ci
+  [NOTE] pin-depends: t.dev -> file://$PWD/t.tar.gz (sha256=$SHA)
+  digraph opam {
+    "real.dev" -> "t.dev";
+    "t.dev" -> "c.1.0";
+  }
+  
+  [NOTE] solution
+
+The archive is kept in the host's download cache, where staging finds it.
+
+  $ ls cache/download-cache/sha256/*/* | wc -l | tr -d " "
+  1
+
+An archive with no opam file for the package.
+
+  $ printf 'opam-version: "2.0"\npin-depends: [ [ "n.dev" "file://%s/t.tar.gz" ] ]\n' "$PWD" > project/real.opam
+  $ ci
+  [ERROR] pin-depends: cannot resolve n.dev from file://$PWD/t.tar.gz, asked for by real.opam: no opam file in file://$PWD/t.tar.gz (looked for n.opam, opam, opam/n.opam, opam/opam)
+
+An archive that cannot be downloaded.
 
   $ printf 'opam-version: "2.0"\npin-depends: [ [ "n.dev" "https://example.invalid/n.tar.gz" ] ]\n' > project/real.opam
   $ ci
-  [ERROR] pin-depends: cannot resolve n.dev from https://example.invalid/n.tar.gz, asked for by real.opam: day10 resolves only git pin-depends
+  [ERROR] pin-depends: cannot resolve n.dev from https://example.invalid/n.tar.gz, asked for by real.opam: https://example.invalid/n.tar.gz: curl failed
+
+A local directory is not resolved.
+
+  $ printf 'opam-version: "2.0"\npin-depends: [ [ "n.dev" "file://%s/t-src/t-1" ] ]\n' "$PWD" > project/real.opam
+  $ ci
+  [ERROR] pin-depends: cannot resolve n.dev from file://$PWD/t-src/t-1, asked for by real.opam: day10 resolves only git and archive pin-depends, not local paths
+
+Only the pin-depends of the packages being built are followed: with
+--only-packages naming real, other's pin, which would fail, is not fetched.
+
+  $ printf 'opam-version: "2.0"\ndepends: [ "b" ]\n' > project/real.opam
+  $ printf 'opam-version: "2.0"\npin-depends: [ [ "n.dev" "https://example.invalid/n.tar.gz" ] ]\n' > project/other.opam
+  $ ci --only-packages real
+  digraph opam {
+    "real.dev" -> "b.1.0";
+  }
+  
+  [NOTE] solution
+  $ ci
+  [ERROR] pin-depends: cannot resolve n.dev from https://example.invalid/n.tar.gz, asked for by other.opam: https://example.invalid/n.tar.gz: curl failed

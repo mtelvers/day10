@@ -143,7 +143,7 @@ let solve ~repo (config : Config.t) root_packages =
       ~some:(fun directory ->
         let local = find_local_packages directory in
         let pinned =
-          match Pin_depends.resolve ~local with
+          match Pin_depends.resolve ~downloads:(Source_stage.downloads config) ~local ~follow:config.local_packages with
           | Ok pinned -> pinned
           | Error m ->
               OpamConsole.error "%s" m;

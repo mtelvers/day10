@@ -32,6 +32,9 @@ let mirror = "https://opam.ocaml.org/cache"
    here or a URL such as [mirror]. *)
 let path root hash = String.concat "/" (root :: OpamHash.to_path hash)
 
+(* The host's download cache, which every build on the host shares. *)
+let downloads (config : Config.t) = Path.(config.dir / "download-cache")
+
 let is_vcs url = match (OpamFile.URL.url url).OpamUrl.backend with #OpamUrl.version_control -> true | `http | `rsync -> false
 
 (* Downloads go through opam's own downloader, so day10 fetches the way opam
@@ -322,7 +325,7 @@ let stage ~(config : Config.t) ~repo ~in_container ~log pkg =
   let name = OpamPackage.Name.to_string (OpamPackage.name pkg) and nv = OpamPackage.to_string pkg in
   let file = Path.(repo / "packages" / name / nv / "opam") in
   if Sys.file_exists file then begin
-    let cache = Path.(repo / "cache") and downloads = Path.(config.dir / "download-cache") in
+    let cache = Path.(repo / "cache") and downloads = downloads config in
     Os.mkdir ~parents:true cache;
     Os.write_to_file Path.(repo / "repo") (Printf.sprintf "opam-version: \"2.0\"\narchive-mirrors: %S\n" in_container);
     let filename = OpamFile.make (OpamFilename.of_string file) in
