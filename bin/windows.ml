@@ -111,8 +111,16 @@ let fork ?np:_ f xs = List.iter f xs
    pipe, and a ctr that finds them all in use fails at once; several builds
    at once make it common.  The NAT network is created by the first container
    to need it, and two first containers started together both try, the one
-   that loses failing before it starts. *)
-let transient = [ "All pipe instances are busy"; "A network with this name already exists" ]
+   that loses failing before it starts.  And HCS sometimes fails to create the
+   compute system at all ("failed to create shim task: hcs::CreateComputeSystem
+   temp-...: Incorrect function.") or to start it ("hcs::System::Start
+   temp-...: The driver was not loaded because it failed its initialization
+   call."), mostly among the first containers after a boot, so no process of
+   the build has run; the same start, on the same prepared snapshot, works when
+   run again.  Recorded
+   as the package's result, that failure was cached as a failed layer, and
+   every later build of the package replayed it. *)
+let transient = [ "All pipe instances are busy"; "A network with this name already exists"; "failed to create shim task"; "hcs::System::Start" ]
 
 let contains ~sub s =
   let n = String.length s and m = String.length sub in
