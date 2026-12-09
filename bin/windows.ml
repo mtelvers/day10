@@ -50,6 +50,12 @@ let env ~(config : Config.t) =
        which cannot map the container's virtual account and gives "/", and git
        then fails on //.config/git/config, a UNC path. *)
     ("HOME", {|C:\Users\|} ^ username);
+    (* Native Windows symlinks, which Windows programs can follow and
+       remove, rather than MSYS2's default deep copy, which fails on a link
+       to a target that does not exist yet, as tar meets when an archive
+       stores the link first, or Cygwin's default WSL-style links. *)
+    ("MSYS", "winsymlinks:native");
+    ("CYGWIN", "winsymlinks:native");
     ("OPAMROOT", opam_root);
     ("TEMP", temp);
     ("TMP", temp);
