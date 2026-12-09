@@ -264,9 +264,13 @@ let build ~t ~temp_dir ~depexts build_log pkg ordered_hashes =
      of the build. *)
   let () =
     let status = "var/lib/dpkg/status" in
-    let layer_files = List.filter_map (fun hash -> let file = Path.(config.dir / os_key / hash / "fs" / status) in if Sys.file_exists file then Some file else None) ordered_hashes in
+    let existing dir = let file = Path.(dir / status) in if Sys.file_exists file then Some file else None in
+    let layer_files = List.filter_map (fun hash -> existing Path.(config.dir / os_key / hash / "fs")) ordered_hashes in
     if layer_files <> [] then begin
-      let contents = List.map Os.read_from_file (layer_files @ [ Path.(config.dir / os_key / "base" / "fs" / status) ]) in
+      (* An RPM base has no dpkg status, though a layer may still have one
+         (a dependency that installs the dpkg package). *)
+      let base_file = Option.to_list (existing Path.(config.dir / os_key / "base" / "fs")) in
+      let contents = List.map Os.read_from_file (layer_files @ base_file) in
       let merged = Path.(temp_dir / "dpkg-status") in
       let target = Path.(lowerdir / status) in
       let () = Os.write_to_file merged (Dpkg.union contents) in
