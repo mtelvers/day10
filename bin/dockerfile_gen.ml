@@ -55,6 +55,10 @@ let dockerfile ~(dist : Dist.t) ~arch ~base_image ~uid ~gid =
   (opam ~dist ~arch base_image) @@ (day10_install ~dist ~arch base_image)
   @@ from ~platform:(platform arch) base_image
   @@ copy ~src:[ "depexts" ] ~dst:"/tmp/depexts" ()
+  (* Different on every build (Docker.build), so the RUN after it runs every
+     time rather than being served from a cached layer, while the builder
+     stages above stay cached. *)
+  @@ arg "DAY10_BUILT"
   (* One RUN, so the index, the system upgraded to it and the packages
      fetched against it are from the same moment: served from a stale cached
      layer while the mirror has moved on, any one of them apart from the others

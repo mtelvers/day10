@@ -12,12 +12,18 @@ let build ~(config : Config.t) ~(dist : Dist.t) ~temp_dir ~depexts _opam_reposit
   let tag = Printf.sprintf "day10-%s:%s" config.os_distribution config.os_version in
   (* --pull because the default is to prefer whatever the builder has already
      cached for the tag, so a base image can otherwise be rebuilt from a
-     resolution made months ago.  --no-cache because --pull refreshes only the
-     FROM image: while its digest and the depexts are unchanged, the apt
-     update layer is a cache hit and the rebuilt base keeps an index from
-     whenever that layer was first built, which 404s once the mirror moves on. *)
+     resolution made months ago.  --pull refreshes only the FROM image: while
+     its digest and the depexts are unchanged, the update layer would be a
+     cache hit and the rebuilt base keep an index from whenever that layer was
+     first built, which 404s once the mirror moves on.  DAY10_BUILT, which the
+     Dockerfile declares just before that layer, differs on every build, so
+     the layer is always run again.  Not --no-cache, which did that too but
+     also rebuilt the builder stages, compiling opam and day10-install afresh
+     every time: those are cached now, which makes a daily rebuild cheap. *)
+  let built = Printf.sprintf "%.0f" (Unix.gettimeofday () *. 1e6) in
   let build_result =
-    Os.exec ~stdout:build_log ~stderr:build_log ~tee:config.log [ "docker"; "build"; "--pull"; "--no-cache"; "-t"; tag; temp_dir ]
+    Os.exec ~stdout:build_log ~stderr:build_log ~tee:config.log
+      [ "docker"; "build"; "--pull"; "--build-arg"; "DAY10_BUILT=" ^ built; "-t"; tag; temp_dir ]
   in
   match build_result with
   | 0 ->
