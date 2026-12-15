@@ -2,6 +2,7 @@
    install first and nothing to tell init. *)
 let install ~opam_root:_ ~script:_ = []
 let init_options ~opam_root:_ = ""
+let bin ~opam_root = Path.(opam_root / ".cygwin" / "root" / "bin")
 
 (* Cygwin's setup keeps one file, /etc/setup/installed.db, with a header line
    and then a line per package: the name, the archive it came from, and a

@@ -469,10 +469,16 @@ let fill_switch ~(config : Config.t) ~temp_dir ordered_hashes =
    the network if the command asks for it.  Its output is shown as it comes,
    and nothing of the container is kept. *)
 let run_in_project ~t ~temp_dir build_log ordered_hashes ({ run; network } : Config.command) directory =
+  let module L = (val unix_layer ~config:t.config) in
   let fill_switch = fill_switch ~config:t.config ~temp_dir ordered_hashes in
+  (* opam puts the Unix layer's tools on PATH for a package's build, which is
+     how a package's tests find sh, echo and sleep under health-check, but
+     opam exec does not.  First, as opam's build environment has them ahead of
+     System32 and its tar.exe; opam exec still puts the switch's bin before
+     them. *)
   let fill dir =
     let _root = fill_switch dir in
-    write_run_cmd ~script:(scripts dir) [ "cd /d " ^ src_in_container; run ]
+    write_run_cmd ~script:(scripts dir) [ "set \"PATH=" ^ L.bin ~opam_root ^ ";%PATH%\""; "cd /d " ^ src_in_container; run ]
   in
   let mounts = [ { Mount.ty = "bind"; src = directory; dst = src_in_container; options = [] } ] in
   container ~mounts ~t ~temp_dir ~build_log ~tee:true ~fill ~collect:(fun _ -> ()) ~starts:[ { script = run_cmd; network } ] ()

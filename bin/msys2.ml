@@ -45,6 +45,7 @@ let install ~opam_root ~script =
   ]
 
 let init_options ~opam_root = " --cygwin-location " ^ root ~opam_root
+let bin ~opam_root = Path.(root ~opam_root / "usr" / "bin")
 
 (* pacman keeps a directory per package, which the layers merge as they are. *)
 let assemble ~layers:_ ~target:_ = ()

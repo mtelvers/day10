@@ -57,6 +57,11 @@ module type UNIX_LAYER = sig
   (* Options for opam init, with a leading space or empty. *)
   val init_options : opam_root:string -> string
 
+  (* The directory of the Unix tools, sh and the rest, with opam's root at
+     [opam_root] in the container: what opam puts on PATH for a package's
+     build, as its cygbin. *)
+  val bin : opam_root:string -> string
+
   (* Once the [layers] are copied into [target], before a build. *)
   val assemble : layers:string list -> target:string -> unit
 
